@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Match Greetings</title>
+  <style>
+    body {
+      font-family: 'Arial', sans-serif;
+      background: #fff8dc;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+    #gameContainer {
+      display: flex;
+      justify-content: center;
+      gap: 80px;
+      margin-top: 30px;
+    }
+    .column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 250px;
+    }
+    .column h3 {
+      font-size: 20px;
+      color: #333;
+    }
+    .word {
+      padding: 10px 15px;
+      margin: 10px;
+      background: #f0f0f0;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      width: 100%;
+      box-sizing: border-box;
+      transition: 0.3s;
+    }
+    .word.correct {
+      background-color: #c1e1c1;
+      border-color: green;
+    }
+    #startScreen, #endScreen {
+      display: block;
+      margin-top: 40px;
+    }
+    #endScreen h2 {
+      font-size: 42px;
+      color: green;
+    }
+    #restartButton {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 18px;
+      background-color: #4682B4;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    canvas#confettiCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="startScreen">
+    <h2>Match Greetings</h2>
+    <p>Match each English greeting with its Spanish equivalent by clicking one from each column.</p>
+    <button onclick="startGame()">Start - Iniciar</button>
+  </div>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <div id="gameContainer" style="display:none;">
+    <div class="column">
+      <h3>English</h3>
+      <div id="englishColumn"></div>
+    </div>
+    <div class="column">
+      <h3>Español</h3>
+      <div id="spanishColumn"></div>
+    </div>
+  </div>
+
+  <div id="endScreen" style="display:none;">
+    <h2>Great job!</h2>
+    <p>🎉 You matched all greetings! 🎉</p>
+    <button id="restartButton" onclick="restartGame()">Restart</button>
+  </div>
+
+  <script>
+    const greetings = [
+      ["Hello", "Hola"],
+      ["How are you? (formal)", "¿Cómo está usted?"],
+      ["How are you? (informal)", "¿Cómo estás?"],
+      ["And you? (formal)", "¿Y usted?"],
+      ["And you? (informal)", "¿Y tú?"],
+      ["Fine", "Bien."],
+      ["Very well", "Muy bien."],
+      ["Thanks.", "Gracias."],
+      ["So-so.", "Más o menos/ regular"],
+      ["I am not okay.", "No estoy muy bien."],
+      ["I'm sorry.", "Lo siento."],
+      ["Me too.", "Yo también."],
+      ["What is your name? (formal)", "¿Cómo se llama?"],
+      ["What is your name? (informal)", "¿Cómo te llamas?"],
+      ["My name is...", "Mi nombre es..."],
+      ["Glad to meet you.", "Mucho gusto."],
+      ["Good morning.", "Buenos días."],
+      ["Good afternoon.", "Buenas tardes."],
+      ["Good night.", "Buenas noches."],
+      ["See you later.", "Hasta luego."],
+      ["Until tomorrow.", "Hasta mañana."]
+    ];
+
+    let selectedEnglish = null;
+    let correctMatches = 0;
+    let confettiAnimationId = null; // ID del requestAnimationFrame
+
+    function shuffle(array) {
+      return array.slice().sort(() => Math.random() - 0.5);
+    }
+
+    function startGame() {
+      document.getElementById("startScreen").style.display = "none";
+      document.getElementById("endScreen").style.display = "none";
+      document.getElementById("gameContainer").style.display = "flex";
+
+      const english = shuffle(greetings);
+      const spanish = shuffle(greetings);
+
+      const englishCol = document.getElementById("englishColumn");
+      const spanishCol = document.getElementById("spanishColumn");
+
+      englishCol.innerHTML = "";
+      spanishCol.innerHTML = "";
+      correctMatches = 0;
+
+      english.forEach(pair => {
+        const div = document.createElement("div");
+        div.className = "word";
+        div.textContent = pair[0];
+        div.dataset.value = pair[0];
+        div.onclick = () => selectEnglish(div);
+        englishCol.appendChild(div);
+      });
+
+      spanish.forEach(pair => {
+        const div = document.createElement("div");
+        div.className = "word";
+        div.textContent = pair[1];
+        div.dataset.value = pair[1];
+        div.onclick = () => checkMatch(div);
+        spanishCol.appendChild(div);
+      });
+    }
+
+    function selectEnglish(div) {
+      document.querySelectorAll("#englishColumn .word").forEach(el => el.style.border = "2px solid transparent");
+      selectedEnglish = div;
+      div.style.border = "2px solid blue";
+    }
+
+    function checkMatch(spanishDiv) {
+      if (!selectedEnglish) return;
+
+      const en = selectedEnglish.dataset.value;
+      const es = spanishDiv.dataset.value;
+
+      const isCorrect = greetings.some(pair => pair[0] === en && pair[1] === es);
+
+      if (isCorrect) {
+        selectedEnglish.classList.add("correct");
+        spanishDiv.classList.add("correct");
+        selectedEnglish.onclick = null;
+        spanishDiv.onclick = null;
+        correctMatches++;
+        if (correctMatches === greetings.length) {
+          showEndScreen();
+        }
+      }
+
+      selectedEnglish.style.border = "2px solid transparent";
+      selectedEnglish = null;
+    }
+
+    function showEndScreen() {
+      document.getElementById("gameContainer").style.display = "none";
+      document.getElementById("endScreen").style.display = "block";
+      launchConfetti();
+    }
+
+    function restartGame() {
+      // Detener animación si estaba activa
+      if (confettiAnimationId) {
+        cancelAnimationFrame(confettiAnimationId);
+        confettiAnimationId = null;
+      }
+
+      // Limpiar el canvas
+      const canvas = document.getElementById("confettiCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      selectedEnglish = null;
+      correctMatches = 0;
+      startGame();
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById("confettiCanvas");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext("2d");
+
+      const pieces = Array.from({ length: 100 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        size: Math.random() * 8 + 4,
+        speed: Math.random() * 3 + 2,
+        color: `hsl(${Math.random() * 360}, 100%, 60%)`
+      }));
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of pieces) {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+          p.y += p.speed;
+          if (p.y > canvas.height) {
+            p.y = -10;
+            p.x = Math.random() * canvas.width;
+          }
+        }
+        confettiAnimationId = requestAnimationFrame(draw);
+      }
+
+      draw();
+    }
+  </script>
+</body>
+</html>
